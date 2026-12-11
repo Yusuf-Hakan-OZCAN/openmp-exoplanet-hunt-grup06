@@ -20,6 +20,7 @@
  *   ./bls_paralel -i test.lcb -o adaylar.csv --olc               (bench.h: 1 ısınma + 5 tekrar, CSV'ye kayıt)
  *   ./bls_paralel -i test.lcb -o adaylar.csv --ref adaylar_seri.csv   (referansla karşılaştır)
  */
+#include <limits.h>
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -95,27 +96,101 @@ typedef struct {
     double derinlik_tek_ppm, derinlik_cift_ppm, ikincil_ppm;
 } Aday;
 
-/* ------------------------------------------------------------------ paket okuma */
+/* ------------------------------------------------------------------ bellek */
+/* malloc'un denetimli sarmalayıcısı: çarpım taşmasını ve ayırma hatasını yakalar, hatada
+ * neyin ayrılamadığını yazıp programı durdurur (bellek yetmezse sonuç üretilemez). */
+static void *bellek_ayir(size_t adet, size_t boy, const char *ne)
+{
+    if (boy != 0 && adet > SIZE_MAX / boy) {
+        fprintf(stderr, "bellek: %s için boyut taşması (%zu × %zu)\n", ne, adet, boy);
+        exit(1);
+    }
+    void *p = malloc(adet * boy);
+    if (!p && adet * boy != 0) {
+        fprintf(stderr, "bellek: %s için %zu bayt ayrılamadı\n", ne, adet * boy);
+        exit(1);
+    }
+    return p;
+}
+
+/* ------------------------------------------------------------------ paket okuma
+ * bls_seri.c'deki paket_oku'nun doğrulamalı sürümü. Paket güvenilmeyen girdi sayılır:
+ * başlıktaki yıldız ve nokta sayıları bellek ayırmadan önce dosyanın kalan baytlarıyla
+ * karşılaştırılır, her okuma ve ayırma denetlenir. Geçerli bir pakette sonuç bls_seri.c
+ * ile aynıdır. Okuma ölçülen bölgenin dışındadır (README §3). */
+#define LCB_BASLIK 16u          /* "TESSLCB1" + uint32 yıldız sayısı + uint32 ayrılmış */
+#define LCB_YILDIZ_BASLIK 16u   /* int64 TIC + int32 sektör + int32 n */
+#define LCB_NOKTA 12u           /* float64 t + float32 f */
+
+static void paket_birak(Yildiz *y, uint32_t m)
+{
+    for (uint32_t k = 0; k < m; k++) { free(y[k].t); free(y[k].f); }
+    free(y);
+}
+
+/* Hata yolunda kaynakları bırakıp durur. y calloc ile ayrıldığı için doldurulmamış
+ * elemanların işaretçileri NULL'dur ve free güvenlidir. */
+static void paket_hata(FILE *fp, Yildiz *y, uint32_t m)
+{
+    if (y) paket_birak(y, m);
+    fclose(fp);
+    exit(1);
+}
+
 static Yildiz *paket_oku(const char *yol, int *m_out)
 {
     FILE *fp = fopen(yol, "rb");
     if (!fp) { perror(yol); exit(1); }
+    long boy = -1;
+    if (fseek(fp, 0, SEEK_END) == 0) boy = ftell(fp);
+    if (boy < 0 || fseek(fp, 0, SEEK_SET) != 0) { perror(yol); paket_hata(fp, NULL, 0); }
+    uint64_t kalan = (uint64_t)boy;
+
     char sihir[8]; uint32_t m, rez;
+    if (kalan < LCB_BASLIK) {
+        fprintf(stderr, "%s: dosya %llu bayt, paket başlığından (%u bayt) kısa\n", yol,
+                (unsigned long long)kalan, LCB_BASLIK);
+        paket_hata(fp, NULL, 0);
+    }
     if (fread(sihir, 1, 8, fp) != 8 || memcmp(sihir, "TESSLCB1", 8) != 0) {
-        fprintf(stderr, "%s: TESSLCB1 paketi değil\n", yol); exit(1);
+        fprintf(stderr, "%s: TESSLCB1 paketi değil\n", yol); paket_hata(fp, NULL, 0);
     }
-    if (fread(&m, 4, 1, fp) != 1 || fread(&rez, 4, 1, fp) != 1) { fprintf(stderr, "başlık okunamadı\n"); exit(1); }
-    Yildiz *y = calloc(m, sizeof *y);
+    if (fread(&m, 4, 1, fp) != 1 || fread(&rez, 4, 1, fp) != 1) {
+        fprintf(stderr, "%s: başlık okunamadı\n", yol); paket_hata(fp, NULL, 0);
+    }
+    kalan -= LCB_BASLIK;
+    if (m > (uint32_t)INT_MAX || (uint64_t)m * LCB_YILDIZ_BASLIK > kalan) {
+        fprintf(stderr, "%s: yıldız sayısı %u dosya boyutuyla uyumsuz\n", yol, m);
+        paket_hata(fp, NULL, 0);
+    }
+    Yildiz *y = calloc(m ? m : 1, sizeof *y);
+    if (!y) { fprintf(stderr, "%s: %u yıldız için bellek ayrılamadı\n", yol, m); paket_hata(fp, NULL, 0); }
+
     for (uint32_t k = 0; k < m; k++) {
-        if (fread(&y[k].tic, 8, 1, fp) != 1 || fread(&y[k].sektor, 4, 1, fp) != 1 ||
-            fread(&y[k].n, 4, 1, fp) != 1) { fprintf(stderr, "yıldız %u başlığı okunamadı\n", k); exit(1); }
-        y[k].t = malloc((size_t)y[k].n * sizeof(double));
-        y[k].f = malloc((size_t)y[k].n * sizeof(float));
-        if (fread(y[k].t, sizeof(double), y[k].n, fp) != (size_t)y[k].n ||
-            fread(y[k].f, sizeof(float), y[k].n, fp) != (size_t)y[k].n) {
-            fprintf(stderr, "yıldız %u verisi eksik\n", k); exit(1);
+        if (kalan < LCB_YILDIZ_BASLIK || fread(&y[k].tic, 8, 1, fp) != 1 ||
+            fread(&y[k].sektor, 4, 1, fp) != 1 || fread(&y[k].n, 4, 1, fp) != 1) {
+            fprintf(stderr, "%s: yıldız %u başlığı okunamadı\n", yol, k); paket_hata(fp, y, m);
         }
+        kalan -= LCB_YILDIZ_BASLIK;
+        const int32_t n = y[k].n;
+        if (n <= 0 || (uint64_t)n * LCB_NOKTA > kalan) {
+            fprintf(stderr, "%s: yıldız %u (TIC %lld): nokta sayısı %d geçersiz ya da dosyadan uzun\n",
+                    yol, k, (long long)y[k].tic, n);
+            paket_hata(fp, y, m);
+        }
+        y[k].t = malloc((size_t)n * sizeof(double));
+        y[k].f = malloc((size_t)n * sizeof(float));
+        if (!y[k].t || !y[k].f) {
+            fprintf(stderr, "%s: yıldız %u için bellek ayrılamadı\n", yol, k); paket_hata(fp, y, m);
+        }
+        if (fread(y[k].t, sizeof(double), (size_t)n, fp) != (size_t)n ||
+            fread(y[k].f, sizeof(float), (size_t)n, fp) != (size_t)n) {
+            fprintf(stderr, "%s: yıldız %u verisi eksik\n", yol, k); paket_hata(fp, y, m);
+        }
+        kalan -= (uint64_t)n * LCB_NOKTA;
     }
+    if (kalan > 0)
+        fprintf(stderr, "uyarı: %s: son yıldızdan sonra %llu bayt fazla\n", yol, (unsigned long long)kalan);
     fclose(fp);
     *m_out = (int)m;
     return y;
@@ -159,7 +234,7 @@ static double secim_d(double *a, int n, int k)   /* secim()'in double sürümü 
 static int detrend(const Yildiz *y, double W, double *tt, float *x)
 {
     int n = y->n, lo = 0, hi = 0, m = 0;
-    float *tampon = malloc((size_t)n * sizeof(float));
+    float *tampon = bellek_ayir((size_t)n, sizeof(float), "detrend tamponu");
     /* TODO(OpenMP) [İ4]: her noktanın medyanı bağımsızdır. Sıkıştırma (m++) ve iki işaretçi
      * (lo, hi) döngüyü sıralı yapar: önce x[i]'yi paralel hesaplayıp sonra sıkıştırın. */
     for (int i = 0; i < n; i++) {
@@ -262,6 +337,7 @@ static void ozellikler(const double *tt, const float *x, int m, Aday *c)
     int nic = 0, ndis = 0, ntek = 0, ncift = 0, n2 = 0;
     int nep = (int)((tt[m - 1] - c->t0) / P) + 3;
     char *gor = calloc((size_t)nep + 2, 1);
+    if (!gor) { fprintf(stderr, "bellek: geçiş sayacı ayrılamadı (TIC %lld)\n", (long long)c->tic); exit(1); }
     for (int i = 0; i < m; i++) {
         double dt = tt[i] - c->t0 + 0.5 * P;
         double ep = floor(dt / P);
@@ -316,15 +392,32 @@ static int yildiz_hazirla(const Yildiz *y, const Ayar *a, double *tt, float *x, 
     return m;
 }
 
-/* Periyot ızgarasını kurar ve spektrum dizilerini ayırır. */
+/* BLS için eğrinin yeterli olup olmadığı. Seri kod yetersiz eğride tanımsız davranır:
+ * m = 0'da tt[m - 1] sınır dışıdır; m = 1'de taban 0 olur ve izgara sonsuz/NaN üretir;
+ * min(pmax, taban/2) < pmin olduğunda nf ≤ 0 olur ve boş spektrumda srd[0] okunur.
+ * Yetersiz yıldız için çağıran sıfırlı bir aday satırı bırakır (dilim çıktısında her TIC
+ * için bir satır bulunması gerekir, README §6 madde 4) ve burada uyarı yazılır. */
+static int egri_yeterli(const double *tt, int m, const Ayar *a, const Aday *c)
+{
+    if (m >= 2) {
+        double taban = tt[m - 1] - tt[0];
+        double pmax = a->pmax < 0.5 * taban ? a->pmax : 0.5 * taban;
+        if (pmax >= a->pmin) return 1;
+    }
+    fprintf(stderr, "uyarı: TIC %lld: detrend sonrası %d nokta, BLS için yetersiz; sıfırlı satır yazıldı\n",
+            (long long)c->tic, m);
+    return 0;
+}
+
+/* Periyot ızgarasını kurar ve spektrum dizilerini ayırır. Ön koşul: egri_yeterli. */
 static void spektrum_hazirla(Spektrum *sp, const double *tt, int m, const Ayar *a)
 {
     double taban = tt[m - 1] - tt[0];
     sp->nf = izgara(a, taban, &sp->fmin, &sp->lnadim);
     sp->kmax = a->kutu_sure[a->nsure - 1];
     sp->nbmax = (int)ceil(1.0 / sp->fmin / a->kutu_gun) + 1;
-    sp->sr = malloc((size_t)sp->nf * sizeof(double));
-    sp->srd = malloc((size_t)sp->nf * sizeof(double));
+    sp->sr = bellek_ayir((size_t)sp->nf, sizeof(double), "spektrum sr");
+    sp->srd = bellek_ayir((size_t)sp->nf, sizeof(double), "spektrum srd");
 }
 
 static void spektrum_birak(Spektrum *sp)
@@ -342,9 +435,9 @@ static void spektrum_duzelt(Spektrum *sp)
     const double *sr = sp->sr;
     double *srd = sp->srd;
     int na = (nf - 1) / SPEKTRUM_ADIM + 1;
-    double *med = malloc((size_t)na * sizeof(double));
+    double *med = bellek_ayir((size_t)na, sizeof(double), "spektrum medyanları");
     {
-        double *tp = malloc((2 * SPEKTRUM_YARIM + 1) * sizeof(double));
+        double *tp = bellek_ayir(2 * SPEKTRUM_YARIM + 1, sizeof(double), "medyan tamponu");
         for (int q = 0; q < na; q++) {
             int k = q * SPEKTRUM_ADIM;
             int lo = k - SPEKTRUM_YARIM < 0 ? 0 : k - SPEKTRUM_YARIM;
@@ -402,17 +495,19 @@ static void yildiz_bitir(const double *tt, const float *x, int m, const Ayar *a,
  * bls_seri.c'deki yildiz_ara ile aynı hesap; yukarıdaki parçalarla yazılmıştır. */
 static void yildiz_ara_seri(const Yildiz *y, const Ayar *a, Aday *c)
 {
-    double *tt = malloc((size_t)y->n * sizeof(double));
-    float *x = malloc((size_t)y->n * sizeof(float));
+    double *tt = bellek_ayir((size_t)y->n, sizeof(double), "detrend zamanları");
+    float *x = bellek_ayir((size_t)y->n, sizeof(float), "detrend akıları");
     int m = yildiz_hazirla(y, a, tt, x, c);
+    if (!egri_yeterli(tt, m, a, c)) { free(tt); free(x); return; }
 
     Spektrum sp;
     spektrum_hazirla(&sp, tt, m, a);
 
     /* TODO(OpenMP) [iç paralellik]: periyot döngüsünü paralelleştirin. Tampon her thread'e
      * özel olmalı (paralel bölgenin içinde ayırın). sr[k] her k için bağımsızdır. */
-    Tampon tb = { malloc((size_t)(sp.nbmax + sp.kmax + 2) * sizeof(double)),
-                  malloc((size_t)(sp.nbmax + sp.kmax + 2) * sizeof(double)) };
+    const size_t tb_boy = (size_t)sp.nbmax + (size_t)sp.kmax + 2;
+    Tampon tb = { bellek_ayir(tb_boy, sizeof(double), "BLS tamponu S"),
+                  bellek_ayir(tb_boy, sizeof(double), "BLS tamponu C") };
     for (int k = 0; k < sp.nf; k++) {
         double P = 1.0 / (sp.fmin * exp(k * sp.lnadim));
         int j, d; double s, r;
@@ -570,6 +665,14 @@ int main(int argc, char **argv)
         else kullanim(argv[0]);
     }
     if (!giris || !cikis) kullanim(argv[0]);
+    /* Seçenek değerleri atof ile okunur (bls_seri.c ile aynı); anlamsız değerler burada
+     * reddedilir, aksi hâlde ızgara ve tampon boyutları tanımsız olur. !(x > 0) NaN'ı da yakalar. */
+    if (!(a.pmin > 0) || !(a.pmax > a.pmin) || !(a.kutu_gun > 0) || !(a.detrend_gun > 0) ||
+        !(a.onbin_gun >= 0)) {
+        fprintf(stderr, "geçersiz seçenek değeri: pmin > 0, pmax > pmin, kutu > 0, detrend > 0, "
+                        "onbin >= 0 olmalı\n");
+        exit(1);
+    }
 
     /* Süre ızgarası: 1, 1,5, 2, 3, 4,5, 6 saat (kutu sayısına yuvarlanır, artan sırada). */
     const double saat[] = { 1.0, 1.5, 2.0, 3.0, 4.5, 6.0 };
@@ -586,7 +689,8 @@ int main(int argc, char **argv)
     for (int k = 0; k < m; k++) npt += y[k].n;
     fprintf(stderr, "%s: %d yıldız, %lld nokta, p = %d\n", giris, m, npt, omp_get_max_threads());
 
-    Aday *c = calloc(m, sizeof *c);
+    Aday *c = calloc(m ? (size_t)m : 1, sizeof *c);
+    if (!c) { fprintf(stderr, "bellek: %d aday için yer ayrılamadı\n", m); exit(1); }
     Is is = { y, m, &a, c };
     double sure;
     if (olc) {
