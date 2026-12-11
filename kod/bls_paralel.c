@@ -99,20 +99,39 @@ typedef struct {
 } Aday;
 
 /* ------------------------------------------------------------------ bellek */
+/* Hesap sırasındaki ölümcül hatada mesajı yazıp programı durdurur. Paralel bölgede birden çok
+ * thread exit çağırırsa davranış tanımsızdır (C11 7.22.4.4); bu yüzden bölge içinde mesaj
+ * critical içinde yazılır ve _Exit ile durulur: ilk giren thread süreci bitirir, diğerleri
+ * critical'da bekler. _Exit stdio tamponlarını boşaltmaz; stderr tamponsuz olduğu için mesaj
+ * kaybolmaz, yarım kalan çıktı dosyası zaten geçersizdir. Bölge dışında olağan exit kullanılır. */
+static _Noreturn void olumcul(const char *mesaj)
+{
+    if (omp_in_parallel()) {
+        #pragma omp critical(olumcul_hata)
+        {
+            fprintf(stderr, "%s\n", mesaj);
+            _Exit(1);
+        }
+    }
+    fprintf(stderr, "%s\n", mesaj);
+    exit(1);
+}
+
 /* malloc'un denetimli sarmalayıcısı: çarpım taşmasını ve ayırma hatasını yakalar, hatada
  * neyin ayrılamadığını yazıp programı durdurur (bellek yetmezse sonuç üretilemez).
  * Dönüş hiçbir zaman NULL değildir: 0 bayt istendiğinde de 1 bayt ayrılır.
- * Paralel bölgenin içinden çağrılmamalıdır (exit; bkz. tasarım, Y-2/Y-3). */
+ * Hata yolu olumcul'dan geçtiği için paralel bölgenin içinden de çağrılabilir. */
 static void *bellek_ayir(size_t adet, size_t boy, const char *ne)
 {
+    char mesaj[256];
     if (boy != 0 && adet > SIZE_MAX / boy) {
-        fprintf(stderr, "bellek: %s için boyut taşması (%zu × %zu)\n", ne, adet, boy);
-        exit(1);
+        snprintf(mesaj, sizeof mesaj, "bellek: %s için boyut taşması (%zu × %zu)", ne, adet, boy);
+        olumcul(mesaj);
     }
     void *p = malloc(adet * boy != 0 ? adet * boy : 1);
     if (!p) {
-        fprintf(stderr, "bellek: %s için %zu bayt ayrılamadı\n", ne, adet * boy);
-        exit(1);
+        snprintf(mesaj, sizeof mesaj, "bellek: %s için %zu bayt ayrılamadı", ne, adet * boy);
+        olumcul(mesaj);
     }
     return p;
 }
@@ -359,7 +378,9 @@ static double bls_periyot(const double *tt, const float *x, int m, double P, con
     return en;
 }
 
-/* Bulunan en iyi (P, t0, süre) için aday özelliklerini hesaplar. */
+/* Bulunan en iyi (P, t0, süre) için aday özelliklerini hesaplar.
+ * bls_seri.c'den tek farkı: ayırma hatası exit yerine olumcul ile durur, çünkü bu fonksiyon
+ * paralel stratejilerde bölgenin içinden çağrılır. Hesap aynıdır. */
 static void ozellikler(const double *tt, const float *x, int m, Aday *c)
 {
     const double P = c->periyot, yarim = 0.5 * c->sure_saat / 24.0;
@@ -367,7 +388,11 @@ static void ozellikler(const double *tt, const float *x, int m, Aday *c)
     int nic = 0, ndis = 0, ntek = 0, ncift = 0, n2 = 0;
     int nep = (int)((tt[m - 1] - c->t0) / P) + 3;
     char *gor = calloc((size_t)nep + 2, 1);
-    if (!gor) { fprintf(stderr, "bellek: geçiş sayacı ayrılamadı (TIC %lld)\n", (long long)c->tic); exit(1); }
+    if (!gor) {
+        char mesaj[96];
+        snprintf(mesaj, sizeof mesaj, "bellek: geçiş sayacı ayrılamadı (TIC %lld)", (long long)c->tic);
+        olumcul(mesaj);
+    }
     for (int i = 0; i < m; i++) {
         double dt = tt[i] - c->t0 + 0.5 * P;
         double ep = floor(dt / P);
@@ -706,6 +731,10 @@ static int ref_karsilastir(const char *yol, const Aday *c, int m)
 }
 
 /* ------------------------------------------------------------------ main */
+/* Test kancası: -DBLS_TEST ile derlenen test programı bu dosyayı #include eder ve kendi main'ini
+ * verir; böylece gerçek fonksiyonlar (en_iyi_bul, olumcul, ...) doğrudan sınanır. Normal derlemede
+ * BLS_TEST tanımsızdır ve bu bölüm aynen derlenir. */
+#ifndef BLS_TEST
 static void kullanim(const char *p)
 {
     fprintf(stderr,
@@ -812,3 +841,4 @@ int main(int argc, char **argv)
     free(c);
     return dogru ? 0 : 2;
 }
+#endif /* BLS_TEST */
