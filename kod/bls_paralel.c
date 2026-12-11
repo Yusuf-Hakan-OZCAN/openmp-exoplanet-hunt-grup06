@@ -491,9 +491,19 @@ static void yildiz_bitir(const double *tt, const float *x, int m, const Ayar *a,
     ozellikler(tt, x, m, c);
 }
 
+/* Spektrumun sonu: döküm yeri verildiyse (--spektrum) diziler oraya devredilir ve hesap
+ * bittikten sonra spektrum_yaz ile yazılır; verilmediyse serbest bırakılır. Bütün yıldız
+ * fonksiyonları (seri ve paralel) bu sözleşmeye uyar. */
+static void spektrum_teslim(Spektrum *sp, Spektrum *dokum_yeri)
+{
+    if (dokum_yeri) *dokum_yeri = *sp;
+    else spektrum_birak(sp);
+}
+
 /* ------------------------------------------------------------------ yıldız (seri yol)
- * bls_seri.c'deki yildiz_ara ile aynı hesap; yukarıdaki parçalarla yazılmıştır. */
-static void yildiz_ara_seri(const Yildiz *y, const Ayar *a, Aday *c)
+ * bls_seri.c'deki yildiz_ara ile aynı hesap; yukarıdaki parçalarla yazılmıştır.
+ * dokum_yeri NULL değilse spektrum oraya devredilir (spektrum_teslim). */
+static void yildiz_ara_seri(const Yildiz *y, const Ayar *a, Aday *c, Spektrum *dokum_yeri)
 {
     double *tt = bellek_ayir((size_t)y->n, sizeof(double), "detrend zamanları");
     float *x = bellek_ayir((size_t)y->n, sizeof(float), "detrend akıları");
@@ -519,11 +529,20 @@ static void yildiz_ara_seri(const Yildiz *y, const Ayar *a, Aday *c)
     en_iyi_bul(sp.srd, sp.nf, &k_en, &top, &top2);
     yildiz_bitir(tt, x, m, a, &tb, &sp, k_en, top, top2, c);
 
-    free(tb.S); free(tb.C); spektrum_birak(&sp); free(tt); free(x);
+    free(tb.S); free(tb.C); spektrum_teslim(&sp, dokum_yeri); free(tt); free(x);
 }
 
 /* ------------------------------------------------------------------ tüm paket */
-typedef struct { const Yildiz *y; int m; const Ayar *a; Aday *c; } Is;
+typedef struct {
+    const Yildiz *y; int m; const Ayar *a; Aday *c;
+    Spektrum *dokum;    /* --spektrum verildiyse yıldız başına bir eleman, yoksa NULL */
+} Is;
+
+/* k. yıldızın döküm yeri (döküm kapalıysa NULL). */
+static Spektrum *dokum_yeri(const Is *is, int k)
+{
+    return is->dokum ? &is->dokum[k] : NULL;
+}
 
 /* Stratejiler: her biri paketin tamamını işler. İçi henüz yazılmamış olanlar seri yolu
  * çağırır; ilgili adımlarda doldurulur. Her strateji ayrı fonksiyondadır ki ekip üyeleri
@@ -533,7 +552,7 @@ typedef struct { const Yildiz *y; int m; const Ayar *a; Aday *c; } Is;
 static void isle_seri(Is *is)
 {
     for (int k = 0; k < is->m; k++)
-        yildiz_ara_seri(&is->y[k], is->a, &is->c[k]);
+        yildiz_ara_seri(&is->y[k], is->a, &is->c[k], dokum_yeri(is, k));
 }
 
 /* Z1: dış döngü. Schedule YONTEM'den gelir (DIS_SCHEDULE: dis_statik, dis_dinamik, dis_guided).
@@ -604,6 +623,21 @@ static void csv_yaz(const char *yol, const Aday *c, int m)
 
 /* Referans CSV ile karşılaştırma. Aynı yıldız için: periyot göreli farkı < 1e-6 ya da
  * (yakın eşitlik durumunda) SR göreli farkı < 1e-9; SDE mutlak farkı < 1e-3. */
+/* Spektrum dökümü (tanı amaçlı, ölçüm dışı): her satır "tic k sr srd". Kayan noktalar %a
+ * (onaltılık) biçimindedir; ondalık yuvarlama olmadığı için iki dökümün metin olarak aynı
+ * olması bit düzeyinde aynı spektrum demektir (README §6). Yetersiz eğrili yıldızın satırı
+ * yoktur (nf = 0). */
+static void spektrum_yaz(const char *yol, const Aday *c, const Spektrum *dokum, int m)
+{
+    FILE *fp = fopen(yol, "w");
+    if (!fp) { perror(yol); exit(1); }
+    fprintf(fp, "# tic k sr srd\n");
+    for (int i = 0; i < m; i++)
+        for (int k = 0; k < dokum[i].nf; k++)
+            fprintf(fp, "%lld %d %a %a\n", (long long)c[i].tic, k, dokum[i].sr[k], dokum[i].srd[k]);
+    if (fclose(fp) != 0) { perror(yol); exit(1); }
+}
+
 static int ref_karsilastir(const char *yol, const Aday *c, int m)
 {
     FILE *fp = fopen(yol, "r");
@@ -642,13 +676,14 @@ static void kullanim(const char *p)
         "  --detrend G     kayan medyan penceresi, gün (0.75)\n"
         "  --onbin DK      önceden binleme genişliği, dakika (0 = kapalı)\n"
         "  --olc           bench.h ile ölç (1 ısınma + 5 tekrar), BENCH_CSV'ye kaydet\n"
-        "  --ref DOSYA     sonucu referans CSV ile karşılaştır (dogru sütunu)\n", p);
+        "  --ref DOSYA     sonucu referans CSV ile karşılaştır (dogru sütunu)\n"
+        "  --spektrum DOSYA  SR ve düzeltilmiş SR spektrumunu %%a biçiminde yaz (tanı; --olc ile verilemez)\n", p);
     exit(1);
 }
 
 int main(int argc, char **argv)
 {
-    const char *giris = NULL, *cikis = NULL, *ref = NULL;
+    const char *giris = NULL, *cikis = NULL, *ref = NULL, *spektrum = NULL;
     int olc = 0;
     Ayar a = { .pmin = 0.5, .pmax = 13.0, .kutu_gun = 15.0 / 1440, .detrend_gun = 0.75,
                .onbin_gun = 0.0, .qmax = 0.15 };
@@ -662,9 +697,15 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--detrend") && i + 1 < argc) a.detrend_gun = atof(argv[++i]);
         else if (!strcmp(argv[i], "--onbin") && i + 1 < argc) a.onbin_gun = atof(argv[++i]) / 1440;
         else if (!strcmp(argv[i], "--olc")) olc = 1;
+        else if (!strcmp(argv[i], "--spektrum") && i + 1 < argc) spektrum = argv[++i];
         else kullanim(argv[0]);
     }
     if (!giris || !cikis) kullanim(argv[0]);
+    /* Döküm diziler sakladığı için ölçümle birlikte kullanılmaz (ölçülen koşullar değişmesin). */
+    if (spektrum && olc) {
+        fprintf(stderr, "--spektrum ile --olc birlikte verilemez\n");
+        exit(1);
+    }
     /* Seçenek değerleri atof ile okunur (bls_seri.c ile aynı); anlamsız değerler burada
      * reddedilir, aksi hâlde ızgara ve tampon boyutları tanımsız olur. !(x > 0) NaN'ı da yakalar. */
     if (!(a.pmin > 0) || !(a.pmax > a.pmin) || !(a.kutu_gun > 0) || !(a.detrend_gun > 0) ||
@@ -691,7 +732,12 @@ int main(int argc, char **argv)
 
     Aday *c = calloc(m ? (size_t)m : 1, sizeof *c);
     if (!c) { fprintf(stderr, "bellek: %d aday için yer ayrılamadı\n", m); exit(1); }
-    Is is = { y, m, &a, c };
+    Spektrum *dokum = NULL;
+    if (spektrum) {
+        dokum = calloc(m ? (size_t)m : 1, sizeof *dokum);     /* nf = 0: yetersiz eğri */
+        if (!dokum) { fprintf(stderr, "bellek: spektrum dökümü için yer ayrılamadı\n"); exit(1); }
+    }
+    Is is = { y, m, &a, c, dokum };
     double sure;
     if (olc) {
         sure = bench_olc(hepsini_isle, &is);
@@ -701,6 +747,11 @@ int main(int argc, char **argv)
         sure = omp_get_wtime() - t0;
     }
     csv_yaz(cikis, c, m);
+    if (dokum) {
+        spektrum_yaz(spektrum, c, dokum, m);
+        for (int k = 0; k < m; k++) spektrum_birak(&dokum[k]);
+        free(dokum);
+    }
     int dogru = ref ? ref_karsilastir(ref, c, m) : 1;
     fprintf(stderr, "süre: %.3f s  (%.2f yıldız/s)\n", sure, m / sure);
 
@@ -709,7 +760,7 @@ int main(int argc, char **argv)
         ad = ad ? ad + 1 : giris;
         bench_kaydet("kolektif_otegezegen", YONTEM_ADI, ad, sure, "yildiz/s", m / sure, dogru);
     }
-    for (int k = 0; k < m; k++) { free(y[k].t); free(y[k].f); }
-    free(y); free(c);
+    paket_birak(y, (uint32_t)m);
+    free(c);
     return dogru ? 0 : 2;
 }
