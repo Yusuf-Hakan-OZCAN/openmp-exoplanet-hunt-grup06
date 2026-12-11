@@ -28,8 +28,43 @@
 #include <omp.h>
 #include "bench.h"
 
+/* ------------------------------------------------------------------ strateji seçimi
+ * Strateji derleme anında seçilir: make bls_paralel YONTEM=<ad> hem YONTEM_ADI="<ad>"
+ * (bench.h kaydındaki yöntem adı) hem de YONTEM_<ad> makrosunu tanımlar. Böylece kayıttaki
+ * ad ile çalışan strateji her zaman eşleşir. Yeni strateji: buraya bir #elif dalı, aşağıya
+ * bir isle_* fonksiyonu ve hepsini_isle içine bir case. */
+enum { STR_SERI, STR_DIS, STR_IC, STR_LPT, STR_Z4_TASK, STR_Z4_IC_ICE };
+
+#if defined(YONTEM_seri)
+#  define STRATEJI STR_SERI
+#elif defined(YONTEM_dis_statik)
+#  define STRATEJI STR_DIS
+#  define DIS_SCHEDULE static
+#elif defined(YONTEM_dis_dinamik)
+#  define STRATEJI STR_DIS
+#  define DIS_SCHEDULE dynamic, 1
+#elif defined(YONTEM_dis_guided)
+#  define STRATEJI STR_DIS
+#  define DIS_SCHEDULE guided
+#elif defined(YONTEM_ic)
+#  define STRATEJI STR_IC
+#elif defined(YONTEM_lpt)
+#  define STRATEJI STR_LPT
+#elif defined(YONTEM_z4_task)
+#  define STRATEJI STR_Z4_TASK
+#elif defined(YONTEM_z4_ic_ice)
+#  define STRATEJI STR_Z4_IC_ICE
+#else
+#  error "YONTEM tanımsız ya da bilinmiyor; derleme: make bls_paralel YONTEM=<ad>"
+#endif
+
 #ifndef YONTEM_ADI
-#define YONTEM_ADI "seri"
+#  error "YONTEM_ADI tanımsız; derleme: make bls_paralel YONTEM=<ad>"
+#endif
+
+/* isle_dis her derlemede derlenir; dış strateji seçilmediğinde de geçerli bir değer alır. */
+#ifndef DIS_SCHEDULE
+#  define DIS_SCHEDULE static
 #endif
 
 /* ------------------------------------------------------------------ veri yapıları */
@@ -395,13 +430,66 @@ static void yildiz_ara_seri(const Yildiz *y, const Ayar *a, Aday *c)
 /* ------------------------------------------------------------------ tüm paket */
 typedef struct { const Yildiz *y; int m; const Ayar *a; Aday *c; } Is;
 
+/* Stratejiler: her biri paketin tamamını işler. İçi henüz yazılmamış olanlar seri yolu
+ * çağırır; ilgili adımlarda doldurulur. Her strateji ayrı fonksiyondadır ki ekip üyeleri
+ * aynı satırlarda çakışmadan çalışabilsin. */
+
+/* Seri yol: bls_seri.c ile aynı hesap; doğruluk ve spektrum dökümü için referans. */
+static void isle_seri(Is *is)
+{
+    for (int k = 0; k < is->m; k++)
+        yildiz_ara_seri(&is->y[k], is->a, &is->c[k]);
+}
+
+/* Z1: dış döngü. Schedule YONTEM'den gelir (DIS_SCHEDULE: dis_statik, dis_dinamik, dis_guided).
+ * TODO(OpenMP) [dış paralellik]: yıldız döngüsü. Yıldızların nokta sayısı 1.000 ile 55.000
+ * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule? */
+static void isle_dis(Is *is)
+{
+    isle_seri(is);
+}
+
+/* Z2 + Z3: iç döngü (yıldızlar sırayla, her yıldızın periyot döngüsü paralel).
+ * TODO(OpenMP) [iç paralellik]: yildiz_ara_ic yazılıp burada çağrılacak. */
+static void isle_ic(Is *is)
+{
+    isle_seri(is);
+}
+
+/* İ2: LPT sıralaması (yıldızlar tahmini maliyete göre azalan sırada, dynamic,1).
+ * TODO(OpenMP) [İ2]. */
+static void isle_lpt(Is *is)
+{
+    isle_seri(is);
+}
+
+/* Z4 aday B: yıldız başına task, periyot blokları için taskloop.
+ * TODO(OpenMP) [Z4]. */
+static void isle_z4_task(Is *is)
+{
+    isle_seri(is);
+}
+
+/* Z4 aday A: iç içe parallel for (dış yıldızlar, iç periyotlar).
+ * TODO(OpenMP) [Z4]. */
+static void isle_z4_ic_ice(Is *is)
+{
+    isle_seri(is);
+}
+
+/* bench_olc'nin ölçtüğü fonksiyon. STRATEJI derleme anında sabittir; derleyici seçilmeyen
+ * dalları atar, ama bütün strateji fonksiyonları her derlemede derlenip denetlenir. */
 static void hepsini_isle(void *arg)
 {
     Is *is = arg;
-    /* TODO(OpenMP) [dış paralellik]: yıldız döngüsü. Yıldızların nokta sayısı 1.000 ile 55.000
-     * arasında değişir ve maliyet ~ n × periyot sayısıdır: hangi schedule? */
-    for (int k = 0; k < is->m; k++)
-        yildiz_ara_seri(&is->y[k], is->a, &is->c[k]);
+    switch (STRATEJI) {
+    case STR_SERI:      isle_seri(is);      break;
+    case STR_DIS:       isle_dis(is);       break;
+    case STR_IC:        isle_ic(is);        break;
+    case STR_LPT:       isle_lpt(is);       break;
+    case STR_Z4_TASK:   isle_z4_task(is);   break;
+    case STR_Z4_IC_ICE: isle_z4_ic_ice(is); break;
+    }
 }
 
 /* ------------------------------------------------------------------ çıktı ve karşılaştırma */

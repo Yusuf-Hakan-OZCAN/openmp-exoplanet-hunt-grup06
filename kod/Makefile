@@ -43,3 +43,15 @@ temizle: clean
 	rm -f *.lcb *_gercek.csv *_toi.csv *_seri.csv
 
 .PHONY: all veri ref dogrula clean temizle
+
+# ---------------------------------------------------------------- paralel sürüm (grup 06)
+# Strateji derleme anında seçilir: make bls_paralel YONTEM=dis_dinamik [CC=clang]
+# YONTEM hem bench.h kaydındaki yöntem adını hem de derlenen stratejiyi belirler.
+# Hedef her çağrıda yeniden derlenir: YONTEM değiştiğinde eski ikilinin "güncel" sayılıp
+# ölçümün yanlış stratejiyle alınmasını önler.
+YONTEM ?= seri
+
+bls_paralel: bls_paralel.c $(BENCH)/bench.h
+	$(CC) $(CFLAGS) -I$(BENCH) -DYONTEM_ADI=\"$(YONTEM)\" -DYONTEM_$(YONTEM) -o $@ $< -lm
+
+.PHONY: bls_paralel
