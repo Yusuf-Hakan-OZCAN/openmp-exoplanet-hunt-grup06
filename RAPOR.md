@@ -238,6 +238,10 @@ Bütün değerler `sonuc/olcumler.csv` dosyasından, `dogru = 1`, `cores` / `clo
 
 [Karşılaşılan sorunlar, beklenmeyen sonuçlar ve daha fazla zaman olsaydı denenecekler.]
 
+Araştırma eksenleri olarak girdi duyarlılığı, derleyici ve model ile açıklama seçilmiştir (OLCUM_KURALLARI). Stratejilerin sıralaması girdiye göre değişir: G1'de bütün stratejiler birbirine yakındır (GCC'de en yavaşı en hızlısından %17 uzun), G2 ve G3'te dış stratejiler iç ve son stratejinin 2–7 katı sürer (Tablo 6). Clang seri kodda %9–14, son stratejide %5–14 hızlıdır; G1'de en hızlı strateji derleyiciye göre değişir (GCC'de z4_task, Clang'da iç), ancak fark %3'ün altındadır. Model ile açıklama §4'teki Karp–Flatt yorumudur.
+
+İ1 vektörleştirmesi G2 ve G3'te kazandırırken G1'de tek thread'de bile kodu yavaşlattı (GCC %7, Clang %16; §4). Nedenini ölçecek zamanımız olmadı; ilk denenecek iş, bu farkın donanım sayaçlarıyla incelenmesidir. Resmi ölçümler 6 çekirdekli bir dizüstünde, WSL2 altında alındı: p = 8 ve 16 ölçülemedi. Sonuçların çok soketli bir sunucuda doğrulanması açık kalan iştir.
+
 ## 8. Görev dağılımı
 
 **Tablo 10. Görev dağılımı**
