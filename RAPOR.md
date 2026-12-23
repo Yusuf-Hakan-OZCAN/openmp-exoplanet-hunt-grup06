@@ -234,7 +234,11 @@ T_seri, iki derleyicideki `bls_seri` sürelerinin en kısasıdır (Clang; Tablo 
 
 Bütün değerler `sonuc/olcumler.csv` dosyasından, `dogru = 1`, `cores` / `close`. Z4 satırı z4_task'tır (yıldız başına task, periyot blokları taskloop); son satır aynı stratejinin İ1 vektörleştirmesiyle (`SIMD=c`) teslim sürümüdür. Her sütunda en kısa süre kalın.
 
-[Tabloların yorumu: hızlanmanın nerede doygunluğa ulaştığı, Karp–Flatt e değerinin p ile nasıl değiştiği ve bunun nedeni.]
+Son strateji G2 ve G3'te P_fiz'e kadar doğrusala yakın ölçeklenir (E = 0,92–1,07, Tablo 3). P_fiz'in üstünde 12 thread 6 çekirdeği paylaşır; süre yalnız %5–14 kısalır (Tablo 2). Dış stratejiler G3'te hiç hızlanmaz.
+
+Paralel kodun p = 1 süresi, dış ve iç stratejilerde seri koddan en çok %2 farklıdır (OLCUM_KURALLARI madde 4). Son strateji G2 ve G3'te tek thread'de de %23–31 hızlıdır (İ1); G3'teki E > 1 bundan gelir. G1'de ise %7 (GCC) ve %16 (Clang) yavaştır.
+
+Karp–Flatt e değeri bu yüzden aynı kodun p = 1 süresiyle hesaplanmıştır (Tablo 5, ek tablolar). e, p = 2'den P_fiz'e hafifçe azalır (GCC, G2 son strateji 0,075 → 0,066): paralel ek yük p ile büyümez, kalan pay sabit seri kısımlardır. İ4'te paralel detrend bu payı G3'te 0,089'dan 0,062'ye indirir. p = 12'de e Tablo 5'in üç sütununda da 0,12–0,15'e çıkar, çünkü ek thread'ler yeni çekirdek getirmez.
 
 ## 5. Doğruluk ve geri bulma
 
