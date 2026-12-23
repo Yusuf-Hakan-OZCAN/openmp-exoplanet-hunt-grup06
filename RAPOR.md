@@ -166,7 +166,6 @@ T_seri, iki derleyicideki seri sürelerin (`bls_seri`) en kısasıdır (OLCUM_KU
 | G3-uzun | GCC 13.3 | 0,65 | 1,828 |
 | G3-uzun | Clang 18.1 | 0,69 | 1,931 |
 
-
 **Tablo 5. Karp–Flatt deneysel seri payı e = (1/S − 1/p) / (1 − 1/p), derleyici: GCC 13.3, S = T_seri / T_p**
 
 | p | G2, son strateji: e | G3, iç: e | G3, iç + paralel detrend (İ4): e |
@@ -207,7 +206,7 @@ T_seri, iki derleyicideki seri sürelerin (`bls_seri`) en kısasıdır (OLCUM_KU
 | P_fiz = 6 | 0,062 | 0,082 | 0,056 |
 | P_mant = 12 | 0,124 | 0,151 | 0,121 |
 
-T_seri, iki derleyicideki `bls_seri` sürelerinin en kısasıdır (Clang; Tablo 3 notu). Bu tabanla e iki etkiyi birlikte taşır: G2'de son strateji İ1 vektörleştirmesiyle p = 1'de seri koddan hızlı olduğundan e küçük p'de negatiftir; GCC tablosunda G3 değerleri iki derleyicinin seri süre farkını da içerir. Ek tablolar aynı kodun p = 1 süresini taban alır ve yalnız paralelleştirmenin seri payını gösterir. p = 8 ölçülmedi (P_fiz = 6, Tablo 2 notu).
+T_seri, iki derleyicideki `bls_seri` sürelerinin en kısasıdır (Clang; Tablo 3 notu). Bu tabanla e iki etkiyi birlikte taşır: G2'de son strateji İ1 vektörleştirmesiyle p = 1'de seri koddan hızlı olduğundan e küçük p'de negatiftir; GCC tablosundaki değerler iki derleyicinin seri süre farkını da içerir. Ek tablolar aynı kodun p = 1 süresini taban alır ve yalnız paralelleştirmenin seri payını gösterir. p = 8 ölçülmedi (P_fiz = 6, Tablo 2 notu).
 
 **Tablo 6. Schedule ve strateji karşılaştırması, p = P_fiz = 6, süre (s), derleyici: GCC 13.3**
 
