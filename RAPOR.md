@@ -287,6 +287,8 @@ Araştırma eksenleri olarak girdi duyarlılığı, derleyici ve model ile açı
 
 İ1 vektörleştirmesi G2 ve G3'te kazandırırken G1'de tek thread'de bile kodu yavaşlattı (GCC %7, Clang %16; §4). Nedenini ölçecek zamanımız olmadı; ilk denenecek iş, bu farkın donanım sayaçlarıyla incelenmesidir. Resmi ölçümler 6 çekirdekli bir dizüstünde, WSL2 altında alındı: p = 8 ve 16 ölçülemedi. Sonuçların çok soketli bir sunucuda doğrulanması açık kalan iştir.
 
+Dış döngüde schedule seçimi G2'deki süreyi en çok %9 değiştirdi (GCC: 10,8–11,8 s); sınırı en büyük yıldız koydu. Daha fazla zaman olsaydı LPT sırası son stratejideki yıldız task'larının oluşturulma sırasına uygulanır, n × T maliyet tahmini de yıldızların ölçülen süreleriyle karşılaştırılırdı.
+
 ## 8. Görev dağılımı
 
 **Tablo 10. Görev dağılımı**
@@ -294,7 +296,7 @@ Araştırma eksenleri olarak girdi duyarlılığı, derleyici ve model ile açı
 | Öğrenci (ad, no: ilk 2 ve son 3 hane, ör. 23\*\*\*490) | Üstlendiği adımlar (Z/İ) | Ortak işe katkısı (indirme, prova, inceleme) |
 |---|---|---|
 | Yusuf Hakan Özcan, 23\*\*\*153 | Z4 (`z4_task`), İ1 (`simd`), İ3 (`--onbin` ölçümü), İ4'ün son stratejiye uyarlanması (`detrend_task`); `bls_paralel.c` iskeleti ve `make` hedefi | Resmi ölçüm paketi (Tablo 1–4, 6 ve İ5 ölçümleri), gerçek dilimin işlenmesi (Tablo 8), boş inceleme formları, ekip PR'larının incelenmesi, teslim |
-| | | |
+| Sefa Sunar, 24\*\*\*772 | Z1 (dış döngü, schedule karşılaştırması), İ2 (LPT), İ5 (thread bağlama deney planı ve yorumu) | Sınıf provası ve D kümesi koşuları (`--onbin` karşılaştırması dahil), gerçek dilimin denetimi (her 20. yıldız seri kodla), ekip PR'larının incelenmesi ve testleri; rapor §2 (Z1, İ2, İ5), Tablo 7, Tablo 8 prova sütunu |
 | | | |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
@@ -302,3 +304,5 @@ Araştırma eksenleri olarak girdi duyarlılığı, derleyici ve model ile açı
 [Hazır koddan ya da yapay zekâ araçlarından alınan her parça burada belirtilmelidir: hangi dosya, hangi kısım, hangi araç. Kullanılmadıysa "Kullanılmamıştır." yazılmalıdır.]
 
 **Yusuf H. Özcan.** `kod/bls_paralel.c`, forkladığımız projedeki `kod/bls_seri.c` dosyası temel alınarak yazılmıştır. Bu üyenin kod, betik ve rapor kısımlarında Claude Code (Anthropic) kullanılmıştır; bütün değişiklikler üye tarafından incelenmiş ve test edilmiştir.
+
+**Sefa Sunar.** Bu üyenin `kod/bls_paralel.c`'deki Z1 (`isle_dis`) ve İ2 (`isle_lpt`, `lpt_maliyet`) kodunda, test ve ölçüm komutlarında, PR incelemelerinde ve rapor kısımlarında Claude (Anthropic) kullanılmıştır; bütün değişiklikler üye tarafından incelenmiş ve test edilmiştir.
