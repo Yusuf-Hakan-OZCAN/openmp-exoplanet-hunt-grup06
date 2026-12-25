@@ -278,10 +278,24 @@ Dilimdeki 718 yıldızın 95'i güçlü aday ölçütünü (SDE ≥ 7, S/N ≥ 7
 
 | TIC | Periyot (g) | Derinlik (ppm) | SDE | Bayraklar | Grubun kararı |
 |---|---|---|---|---|---|
-| | | | | | |
-| | | | | | |
+| 238920872 | 6,5367 | 5237,4 | 9,34 | yok | Belirsiz |
+| 237969900 | 0,5047 | 325,7 | 9,27 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 130613275 | 8,4777 | 4737,4 | 8,93 | yok | Belirsiz |
+| 174867843 | 0,6179 | 446,2 | 8,92 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 445648583 | 1,8738 | 913,5 | 8,49 | yok | Gezegen adayı |
+| 349043273 | 0,5000 | 7923,5 | 8,46 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 93723398 | 0,5750 | 26821,9 | 8,45 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 150031040 | 9,7235 | 2562,3 | 8,23 | yok | Belirsiz |
+| 452845635 | 0,6442 | 5434,1 | 8,21 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 149250753 | 0,5315 | 1936,8 | 8,01 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 265171770 | 6,1672 | 10099,4 | 7,83 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 432042101 | 3,9020 | 2113,5 | 7,73 | yok | Belirsiz |
+| 308644598 | 0,5577 | 365,6 | 7,70 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 312185839 | 11,9143 | 897,9 | 7,47 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 332387247 | 0,6058 | 908,3 | 7,16 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 133760004 | 1,8524 | 694,1 | 7,16 | yok | Aletsel sistematik / yıldız değişkenliği |
 
-[Dilimde öne çıkan adaylar ve inceleme formlarındaki kararların gerekçesi.]
+16 adayın 11'i yıldız değişkenliği ya da aletsel sistematik, 4'ü belirsiz, 1'i gezegen adayı olarak değerlendirildi. Öne çıkan aday TIC 445648583'tür: 1,87 günde bir 12 düzenli geçiş var ve ExoFOP'ta aday kaydı yok; biçimi V'ye yakın olduğundan merkez kayması testi gerekir. TIC 130613275 ve 238920872 ExoFOP'ta topluluk adayı olarak kayıtlıdır; ilki V biçimi ve büyük yarıçapı, ikincisi yüksek kirlenme oranı yüzünden belirsiz bırakıldı. Elenen adayların 7'sinde BLS, 1–5 saat dönemli bir dalgalanmanın tam katını periyot olarak seçti.
 
 ## 7. Tartışma
 
@@ -293,6 +307,8 @@ Araştırma eksenleri olarak girdi duyarlılığı, derleyici ve model ile açı
 
 Dış döngüde schedule seçimi G2'deki süreyi en çok %9 değiştirdi (GCC: 10,8–11,8 s); sınırı en büyük yıldız koydu. Daha fazla zaman olsaydı LPT sırası son stratejideki yıldız task'larının oluşturulma sırasına uygulanır, n × T maliyet tahmini de yıldızların ölçülen süreleriyle karşılaştırılırdı.
 
+Paralel detrend G3'te seri payı azalttı, ancak sıfırlamadı (GCC, p = 6: 0,117 → 0,086); kalan payın hangi adımdan geldiği ayrıca ölçülmedi. Daha fazla zaman olsaydı bu pay adım adım ölçülür, chunk karşılaştırması da resmi ölçüm makinesinde yinelenirdi.
+
 ## 8. Görev dağılımı
 
 **Tablo 10. Görev dağılımı**
@@ -301,7 +317,7 @@ Dış döngüde schedule seçimi G2'deki süreyi en çok %9 değiştirdi (GCC: 1
 |---|---|---|
 | Yusuf Hakan Özcan, 23\*\*\*153 | Z4 (`z4_task`), İ1 (`simd`), İ3 (`--onbin` ölçümü), İ4'ün son stratejiye uyarlanması (`detrend_task`); `bls_paralel.c` iskeleti ve `make` hedefi | Resmi ölçüm paketi (Tablo 1–4, 6 ve İ5 ölçümleri), gerçek dilimin işlenmesi (Tablo 8), boş inceleme formları, ekip PR'larının incelenmesi, teslim |
 | Sefa Sunar, 24\*\*\*772 | Z1 (dış döngü, schedule karşılaştırması), İ2 (LPT), İ5 (thread bağlama deney planı ve yorumu) | Sınıf provası ve D kümesi koşuları (`--onbin` karşılaştırması dahil), gerçek dilimin denetimi (her 20. yıldız seri kodla), ekip PR'larının incelenmesi ve testleri; rapor §2 (Z1, İ2, İ5), Tablo 7, Tablo 8 prova sütunu |
-| | | |
+| Sude Nur Öztürk, 21\*\*\*673 | Z2 (iç döngü `schedule` ve chunk seçimi), Z3 (`reduction` ve `declare reduction`), İ4 (paralel detrend ve Karp–Flatt) | Rapor §2 (Z2, Z3, İ4) ve Tablo 5 |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
 
@@ -310,3 +326,5 @@ Dış döngüde schedule seçimi G2'deki süreyi en çok %9 değiştirdi (GCC: 1
 **Yusuf H. Özcan.** `kod/bls_paralel.c`, forkladığımız projedeki `kod/bls_seri.c` dosyası temel alınarak yazılmıştır. Bu üyenin kod, betik ve rapor kısımlarında ve inceleme formlarının (`inceleme/`) doldurulmasında Claude Code (Anthropic) kullanılmıştır; bütün değişiklikler üye tarafından incelenmiş ve test edilmiştir.
 
 **Sefa Sunar.** Bu üyenin `kod/bls_paralel.c`'deki Z1 (`isle_dis`) ve İ2 (`isle_lpt`, `lpt_maliyet`) kodunda, test ve ölçüm komutlarında, PR incelemelerinde ve rapor kısımlarında Claude (Anthropic) kullanılmıştır; bütün değişiklikler üye tarafından incelenmiş ve test edilmiştir.
+
+**Sude Nur Öztürk.** Bu üyenin `kod/bls_paralel.c`'deki Z2, Z3 ve İ4 kodunda ve rapor kısımlarında Gemini kullanılmıştır; bütün değişiklikler üye tarafından incelenmiş ve test edilmiştir.
