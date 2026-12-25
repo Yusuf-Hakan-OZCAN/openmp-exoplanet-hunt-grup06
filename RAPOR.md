@@ -307,6 +307,6 @@ Dış döngüde schedule seçimi G2'deki süreyi en çok %9 değiştirdi (GCC: 1
 
 [Hazır koddan ya da yapay zekâ araçlarından alınan her parça burada belirtilmelidir: hangi dosya, hangi kısım, hangi araç. Kullanılmadıysa "Kullanılmamıştır." yazılmalıdır.]
 
-**Yusuf H. Özcan.** `kod/bls_paralel.c`, forkladığımız projedeki `kod/bls_seri.c` dosyası temel alınarak yazılmıştır. Bu üyenin kod, betik ve rapor kısımlarında Claude Code (Anthropic) kullanılmıştır; bütün değişiklikler üye tarafından incelenmiş ve test edilmiştir.
+**Yusuf H. Özcan.** `kod/bls_paralel.c`, forkladığımız projedeki `kod/bls_seri.c` dosyası temel alınarak yazılmıştır. Bu üyenin kod, betik ve rapor kısımlarında ve inceleme formlarının (`inceleme/`) doldurulmasında Claude Code (Anthropic) kullanılmıştır; bütün değişiklikler üye tarafından incelenmiş ve test edilmiştir.
 
 **Sefa Sunar.** Bu üyenin `kod/bls_paralel.c`'deki Z1 (`isle_dis`) ve İ2 (`isle_lpt`, `lpt_maliyet`) kodunda, test ve ölçüm komutlarında, PR incelemelerinde ve rapor kısımlarında Claude (Anthropic) kullanılmıştır; bütün değişiklikler üye tarafından incelenmiş ve test edilmiştir.
