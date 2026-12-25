@@ -21,6 +21,10 @@ Yıldız döngüsü `parallel for` ile paralelleştirildi. Her yıldız seri yol
 
 İ5'te son strateji dört `OMP_PLACES` / `OMP_PROC_BIND` ayarıyla (cores/threads × close/spread) p = 6 ve 12'de ölçüldü (`olcumler_ek.csv`); ayarlar arasındaki fark her girdide %4'ün altında kaldı. Ölçümler WSL2'de alındığından thread'lerin gerçek çekirdeklere yerleşimini Hyper-V belirler. Makinede P/E ayrımı olmadığı için README'deki static/dynamic yorumu burada geçerli değildir.
 
+### Z2, Z3 ve İ4: İç döngü, indirgeme ve detrend
+
+İç stratejide yıldızlar sırayla işlenir; her yıldızın periyot döngüsü `schedule(dynamic, 32)` ile paylaştırılır. `S` ve `C` tamponları paralel bölgede thread başına bir kez ayrılır. Uzun periyotlarda kutu sayısı arttığından iterasyon yükü eşit değildir. Geliştirme sırasında bir üyenin bilgisayarında (`p = 8`, ölçüm dosyası yok) `static` ve `guided` G1'de yaklaşık 1,8 kat yavaştı; `dynamic`'te chunk 8, 32 ve 128 arasındaki fark %2'nin altında kaldı, 32 seçildi. SDE toplamları `reduction(+)` ile, en iyi periyot eşitlikte küçük `k`'yı seçen `declare reduction` ile bulunur; `--spektrum` çıktısı seri sürümle bit düzeyinde aynıdır. İ4'te kayan medyan noktalar üzerinde `schedule(static)` ile paralelleştirildi, sıkıştırma seri sırayla yapılır. Paralel detrend G3'te seri payı her `p`'de azaltır (Tablo 5: `p = 6`, GCC 0,117 → 0,086, Clang 0,084 → 0,056).
+
 ### Z4: son strateji
 
 Son strateji iç içe görev yapısıdır (`z4_task`): her yıldız bir task olur ve yıldızın periyot döngüsü `taskloop` ile bloklara bölünür. Böylece G1'de yıldızlar, G3'te tek yıldızın periyot blokları, G2'de ikisi birlikte thread'lere dağılır. Blok sayısı sabit `grainsize` yerine takım boyunun 8 katıdır (`num_tasks`): libgomp, takımdaki ve üretilecek task sayısının toplamı takım boyunun 64 katını aşınca blokları üreten thread'de sırayla çalıştırır; sabit `grainsize(64)` G3'te periyot döngüsünü fiilen seri bırakıyordu. Yalnız iç paralellik bulunan G3'te detrend'in seri payı, kayan medyanın yıldız task'ı içinde `taskloop` ile paralelleştirilmesiyle azaltılmıştır.
