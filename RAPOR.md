@@ -285,10 +285,10 @@ Dilimdeki 718 yıldızın 95'i güçlü aday ölçütünü (SDE ≥ 7, S/N ≥ 7
 | 445648583 | 1,8738 | 913,5 | 8,49 | yok | Gezegen adayı |
 | 349043273 | 0,5000 | 7923,5 | 8,46 | yok | Aletsel sistematik / yıldız değişkenliği |
 | 93723398 | 0,5750 | 26821,9 | 8,45 | yok | Aletsel sistematik / yıldız değişkenliği |
-| 150031040 | 9,7235 | 2562,3 | 8,23 | yok | Belirsiz |
+| 150031040 | 9,7335 | 2562,3 | 8,23 | yok | Belirsiz |
 | 452845635 | 0,6442 | 5434,1 | 8,21 | yok | Aletsel sistematik / yıldız değişkenliği |
 | 149250753 | 0,5315 | 1936,8 | 8,01 | yok | Aletsel sistematik / yıldız değişkenliği |
-| 265171770 | 6,1672 | 10099,4 | 7,83 | yok | Aletsel sistematik / yıldız değişkenliği |
+| 265171778 | 6,1672 | 10099,4 | 7,83 | yok | Aletsel sistematik / yıldız değişkenliği |
 | 432042101 | 3,9020 | 2113,5 | 7,73 | yok | Belirsiz |
 | 308644598 | 0,5577 | 365,6 | 7,70 | yok | Aletsel sistematik / yıldız değişkenliği |
 | 312185839 | 11,9143 | 897,9 | 7,47 | yok | Aletsel sistematik / yıldız değişkenliği |
