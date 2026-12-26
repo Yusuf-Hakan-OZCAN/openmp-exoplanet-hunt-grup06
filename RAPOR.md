@@ -9,27 +9,25 @@
 
 ## 1. Özet
 
-[3–5 cümle: seçilen son strateji, G2'de p = P_fiz için elde edilen hızlanma, D kümesindeki geri bulma oranı ve dilimde bulunan güçlü aday sayısı.]
+Son strateji `z4_task`'tır: her yıldız bir task olur, periyot döngüsü `taskloop` ile bloklara bölünür; buna İ1 vektörleştirmesi eklenmiştir. G2'de p = P_fiz = 6 için hızlanma GCC ile 5,54, Clang ile 5,92'dir (Tablo 3). D kümesinde geri bulma oranı seri sürümle aynıdır: 95/124 (0,766) (Tablo 7). Sektör 61 dilimimizdeki 718 yıldızdan 95 güçlü aday çıktı ve dilimdeki 29 TOI'nin 26'sı bulundu (Tablo 8). İncelenen 16 adaydan biri, TIC 445648583, gezegen adayı olarak değerlendirildi (Tablo 9).
 
 ## 2. Paralelleştirme stratejisi
 
-[Z1–Z4 adımlarının nasıl gerçeklendiği anlatılmalıdır. Z4 kararı ölçümle gerekçelendirilmelidir: hangi strateji neden seçilmiştir, diğerleri hangi girdide neden geride kalmıştır. Yapılan ileri adımlar (İ1–İ5) belirtilmelidir.]
-
 ### Z1, İ2 ve İ5: Dış döngü ve thread bağlama
 
-Yıldız döngüsü `parallel for` ile paralelleştirildi. Her yıldız seri yoldaki `yildiz_ara_seri` ile hesaplandığı için çıktı seriyle bit düzeyinde aynıdır. GCC ile p = 6'da (Tablo 6) G2'de `static` 11,8 s, `dynamic,1` ve `guided` 10,8 s sürdü: `static` büyük yıldızı başka bir yıldızla aynı thread'e verebilir. İyi bir dağıtım da en büyük yıldızın süresinin altına inemez; bu yıldız tek başına işin yaklaşık yarısıdır. G3'teki tek yıldızda dış döngü hızlanma sağlamaz (10,2 s). Bu sınır, Z4'te iç paralelliğin gerekçesidir. G1'de GCC ile `static` 2,87 s, diğerleri 2,51 s sürdü; Clang'da üçü de 2,2 s olduğundan bu fark schedule'a bağlanamaz. İ2'de yıldızlar n × T maliyetine göre büyükten küçüğe sıralanıp `dynamic,1` ile dağıtıldı (LPT). p = 6'da süre yine en büyük yıldızla sınırlı olduğundan LPT, `dynamic,1`'e göre belirgin bir kazanç sağlamadı (G2: 10,79 / 10,85 s).
+Yıldız döngüsü `parallel for` ile paralelleştirildi. Her yıldız seri yoldaki `yildiz_ara_seri` ile hesaplandığı için çıktı seriyle bit düzeyinde aynıdır. GCC ile p = 6'da (Tablo 6) G2'de `static` 11,8 s, `dynamic,1` ve `guided` 10,8 s sürdü: `static` büyük yıldızı başka bir yıldızla aynı thread'e verebilir. İyi bir dağıtım da en büyük yıldızın süresinin altına inemez; bu yıldız tek başına işin yaklaşık yarısıdır. G3'teki tek yıldızda dış döngü hızlanma sağlamaz (10,2 s). Bu sınır, Z4'te iç paralelliğin gerekçesidir. G1'de GCC ile `static` 2,87 s, diğerleri 2,51 s sürdü; Clang'da üçü de 2,2 s olduğundan bu fark schedule'a bağlanamaz. İ2'de yıldızlar n × T maliyetine göre büyükten küçüğe sıralanıp `dynamic,1` ile dağıtıldı (LPT). Süre yine en büyük yıldızla sınırlı kaldığından `dynamic,1`'e göre belirgin kazanç sağlamadı (G2, p = 6: 10,79 / 10,85 s).
 
 İ5'te son strateji dört `OMP_PLACES` / `OMP_PROC_BIND` ayarıyla (cores/threads × close/spread) p = 6 ve 12'de ölçüldü (`olcumler_ek.csv`); ayarlar arasındaki fark her girdide %4'ün altında kaldı. Ölçümler WSL2'de alındığından thread'lerin gerçek çekirdeklere yerleşimini Hyper-V belirler. Makinede P/E ayrımı olmadığı için README'deki static/dynamic yorumu burada geçerli değildir.
 
 ### Z2, Z3 ve İ4: İç döngü, indirgeme ve detrend
 
-İç stratejide yıldızlar sırayla işlenir; her yıldızın periyot döngüsü `schedule(dynamic, 32)` ile paylaştırılır. `S` ve `C` tamponları paralel bölgede thread başına bir kez ayrılır. Uzun periyotlarda kutu sayısı arttığından iterasyon yükü eşit değildir. Geliştirme sırasında bir üyenin bilgisayarında (`p = 8`, ölçüm dosyası yok) `static` ve `guided` G1'de yaklaşık 1,8 kat yavaştı; `dynamic`'te chunk 8, 32 ve 128 arasındaki fark %2'nin altında kaldı, 32 seçildi. SDE toplamları `reduction(+)` ile, en iyi periyot eşitlikte küçük `k`'yı seçen `declare reduction` ile bulunur; `--spektrum` çıktısı seri sürümle bit düzeyinde aynıdır. İ4'te kayan medyan noktalar üzerinde `schedule(static)` ile paralelleştirildi, sıkıştırma seri sırayla yapılır. Paralel detrend G3'te seri payı her `p`'de azaltır (Tablo 5: `p = 6`, GCC 0,117 → 0,086, Clang 0,084 → 0,056).
+İç stratejide yıldızlar sırayla işlenir; her yıldızın periyot döngüsü `schedule(dynamic, 32)` ile paylaştırılır. `S` ve `C` tamponları paralel bölgede thread başına bir kez ayrılır. Uzun periyotlarda kutu sayısı arttığından iterasyon yükü eşit değildir. Geliştirme sırasında bir üyenin bilgisayarında (`p = 8`, ölçüm dosyası yok) `static` ve `guided` G1'de yaklaşık 1,8 kat yavaştı; `dynamic`'te chunk 8, 32 ve 128 arasındaki fark yaklaşık %2'ydi, 32 seçildi. SDE toplamları `reduction(+)` ile, en iyi periyot eşitlikte küçük `k`'yı seçen `declare reduction` ile bulunur; `--spektrum` çıktısı seri sürümle bit düzeyinde aynıdır. İ4'te kayan medyan noktalar üzerinde `schedule(static)` ile paralelleştirildi, sıkıştırma seri sırayla yapılır. Paralel detrend G3'te seri payı her `p`'de azaltır (Tablo 5: `p = 6`, GCC 0,117 → 0,086, Clang 0,084 → 0,056).
 
 ### Z4: son strateji
 
-Son strateji iç içe görev yapısıdır (`z4_task`): her yıldız bir task olur ve yıldızın periyot döngüsü `taskloop` ile bloklara bölünür. Böylece G1'de yıldızlar, G3'te tek yıldızın periyot blokları, G2'de ikisi birlikte thread'lere dağılır. Blok sayısı sabit `grainsize` yerine takım boyunun 8 katıdır (`num_tasks`): libgomp, takımdaki ve üretilecek task sayısının toplamı takım boyunun 64 katını aşınca blokları üreten thread'de sırayla çalıştırır; sabit `grainsize(64)` G3'te periyot döngüsünü fiilen seri bırakıyordu. Yalnız iç paralellik bulunan G3'te detrend'in seri payı, kayan medyanın yıldız task'ı içinde `taskloop` ile paralelleştirilmesiyle azaltılmıştır.
+Son strateji iç içe görev yapısıdır (`z4_task`): her yıldız bir task olur ve yıldızın periyot döngüsü `taskloop` ile bloklara bölünür. Böylece G1'de yıldızlar, G3'te tek yıldızın periyot blokları, G2'de ikisi birlikte thread'lere dağılır. Blok sayısı sabit `grainsize` yerine takım boyunun 8 katıdır (`num_tasks`): libgomp, takımdaki ve üretilecek task sayısının toplamı takım boyunun 64 katını aşınca blokları üreten thread'de sırayla çalıştırır; sabit `grainsize(64)` G3'te periyot döngüsünü fiilen seri bırakıyordu. G3'te detrend'in seri payı, kayan medyan da `taskloop` ile paralelleştirilerek azaltılmıştır.
 
-Seçim ölçümle yapılmıştır (Tablo 3, Tablo 6, Şekil 1, Şekil 2; p = 6). Dış döngü stratejileri G3'te hızlanmaz (S ≈ 1), çünkü tek yıldız tek thread'e düşer; G2'de en uzun yıldız toplam süreyi belirler (S ≈ 1,6). İç strateji yıldızları sırayla işler, yıldızlar arasında paralellik yoktur; G2'de 3,56'da kalır (GCC). Son strateji G2'de 5,54 (Clang 5,92), G3'te 6,08 (Clang 6,42) hızlanma verir. G1'de stratejiler birbirine yakındır; son strateji en hızlısından GCC'de %11, Clang'da %8 yavaştır. Bu fark `simd` sürümünde ortaya çıkar, nedeni ölçülmemiştir. Yine de hız notunda kullanılan G1 ve G3 geometrik ortalaması en yüksek olan stratejidir: GCC'de 4,70 (`simd`'siz 4,11, iç 3,87), Clang'da 5,21 (4,62, 4,40).
+Seçim ölçümle yapılmıştır (Tablo 3, Tablo 6, Şekil 1, Şekil 2; p = 6). Dış döngü stratejileri G3'te hızlanmaz (S ≈ 1), çünkü tek yıldız tek thread'e düşer; G2'de en uzun yıldız toplam süreyi belirler (S ≈ 1,6). İç strateji yıldızları sırayla işlediğinden G2'de 3,56'da kalır (GCC). Son strateji G2'de 5,54 (Clang 5,92), G3'te 6,08 (Clang 6,42) hızlanma verir. G1'de stratejiler birbirine yakındır; son strateji en hızlısından GCC'de %11, Clang'da %8 yavaştır. Bu fark `simd` sürümünde ortaya çıkar (§7). Yine de hız notunda kullanılan G1 ve G3 geometrik ortalaması en yüksek olan stratejidir: GCC'de 4,70 (`simd`'siz 4,11, iç 3,87), Clang'da 5,21 (4,62, 4,40).
 
 ![Şekil 1. Hızlanma, GCC 13.3](sekil/hizlanma_gcc.png)
 
@@ -39,7 +37,7 @@ Seçim ölçümle yapılmıştır (Tablo 3, Tablo 6, Şekil 1, Şekil 2; p = 6).
 
 ### İ1 ve İ3
 
-İ1'de katlama döngüsü ikiye ayrılmıştır: kutu indeksi `#pragma omp simd` ile hesaplanır, saçılımlı toplama ayrı bir döngüdedir; kutu taraması dallanmasızdır. Derleyici raporlarına göre (`sonuc/vektorlesme_gcc.txt`, `sonuc/vektorlesme_clang.txt`) kutu indeksi döngüsü iki derleyicide de vektörleşmiş, saçılımlı toplama ve tarama vektörleşmemiştir. Kazanç G2'de %25–28, G3'te %27–32'dir (Tablo 6). İ3'te `--onbin 10`, D kümesinde (p = 6, GCC) süreyi 51,8 s'den 23,2 s'ye indirmiş, geri bulma oranı (0,766) ve yanlış alarm sayısı değişmemiştir (Tablo 7).
+İ1'de katlama döngüsü ikiye ayrılmıştır: kutu indeksi `#pragma omp simd` ile hesaplanır, saçılımlı toplama ayrı bir döngüdedir; kutu taraması dallanmasızdır. Derleyici raporlarına göre (`sonuc/vektorlesme_gcc.txt`, `sonuc/vektorlesme_clang.txt`) kutu indeksi döngüsü iki derleyicide de vektörleşmiş, saçılımlı toplama ve tarama vektörleşmemiştir. Kazanç G2'de %25–28, G3'te %27–32'dir (Tablo 6). İ3'te `--onbin 10` D kümesinde süreyi %55 kısaltmış, geri bulma değişmemiştir (§5, Tablo 7).
 
 | Döngü (`kod/bls_paralel.c`, satır) | GCC 13.3 | Clang 18.1 |
 |---|---|---|
@@ -47,7 +45,7 @@ Seçim ölçümle yapılmıştır (Tablo 3, Tablo 6, Şekil 1, Şekil 2; p = 6).
 | Saçılımlı toplama (567) | `missed: couldn't vectorize loop` | `loop not vectorized` |
 | Kutu tarama (592) | `missed: couldn't vectorize loop` | `loop not vectorized` |
 
-Tam çıktılar `sonuc/vektorlesme_gcc.txt` ve `sonuc/vektorlesme_clang.txt`; derleme komutu dosyaların başında.
+Derleme komutu bu dosyaların başındadır.
 
 ## 3. Ölçüm ortamı
 
@@ -65,7 +63,7 @@ Tam çıktılar `sonuc/vektorlesme_gcc.txt` ve `sonuc/vektorlesme_clang.txt`; de
 
 ## 4. Süre ve hızlanma
 
-Son strateji (Z4) sütunu teslim sürümüdür: z4_task (yıldız başına task, periyot blokları taskloop) ve İ1 vektörleştirmesi (`SIMD=c`). Bütün değerler `sonuc/olcumler.csv` dosyasından, `dogru = 1`, `cores` / `close`.
+Son strateji (Z4) sütunu teslim sürümüdür: z4_task ve İ1 vektörleştirmesi (`SIMD=c`). Bütün değerler `sonuc/olcumler.csv` dosyasından, `dogru = 1`, `cores` / `close`.
 
 **Tablo 2. Süre (s), girdi: G1-ffi , derleyici: GCC 13.3**
 
@@ -157,7 +155,7 @@ p = 8 ve 16 ölçülmedi: makinede 6 fiziksel çekirdek var; ikinin kuvvetleri P
 | G2-karisik | 17,313 | 1,70 | 0,28 | 3,93 | 0,65 | 5,92 | 0,99 |
 | G3-uzun | 9,353 | 1,00 | 0,17 | 4,23 | 0,71 | 6,42 | 1,07 |
 
-T_seri, iki derleyicideki seri sürelerin (`bls_seri`) en kısasıdır (OLCUM_KURALLARI madde 4); üç girdide de Clang. G3'te son stratejinin E > 1 değeri süper doğrusal ölçeklenme değildir: İ1 vektörleştirmesi G2 ve G3'te tek thread'de de seri koddan hızlıdır (p = 1 süresi / seri süresi, GCC: G2 0,71, G3 0,69; Tablo 2). Ayrıntı §4 metnindedir.
+T_seri, iki derleyicideki seri sürelerin (`bls_seri`) en kısasıdır (OLCUM_KURALLARI madde 4); üç girdide de Clang. G3'te E > 1 olması süper doğrusal ölçeklenme değildir, İ1 vektörleştirmesinden gelir (§4 metni).
 
 **Tablo 4. Verim hızı, p = P_fiz = 6, son strateji.** "Katlama hızı" = Σ (n_kullanilan × n_periyot) / süre; çıktı CSV'sinden hesaplanmaktadır.
 
@@ -210,7 +208,7 @@ T_seri, iki derleyicideki seri sürelerin (`bls_seri`) en kısasıdır (OLCUM_KU
 | P_fiz = 6 | 0,062 | 0,082 | 0,056 |
 | P_mant = 12 | 0,124 | 0,151 | 0,121 |
 
-T_seri, iki derleyicideki `bls_seri` sürelerinin en kısasıdır (Clang; Tablo 3 notu). Bu tabanla e iki etkiyi birlikte taşır: G2'de son strateji İ1 vektörleştirmesiyle p = 1'de seri koddan hızlı olduğundan e küçük p'de negatiftir; GCC tablosundaki değerler iki derleyicinin seri süre farkını da içerir. Ek tablolar aynı kodun p = 1 süresini taban alır ve yalnız paralelleştirmenin seri payını gösterir. p = 8 ölçülmedi (P_fiz = 6, Tablo 2 notu).
+T_seri Tablo 3'teki gibidir (Clang). G2'de son strateji İ1 sayesinde p = 1'de seri koddan hızlı olduğundan e küçük p'de negatiftir; GCC değerleri iki derleyicinin seri süre farkını da içerir. Ek tablolar aynı kodun p = 1 süresini taban alır ve yalnız paralelleştirmenin seri payını gösterir.
 
 **Tablo 6. Schedule ve strateji karşılaştırması, p = P_fiz = 6, süre (s), derleyici: GCC 13.3**
 
@@ -236,13 +234,13 @@ T_seri, iki derleyicideki `bls_seri` sürelerinin en kısasıdır (Clang; Tablo 
 | İç içe / task + taskloop (Z4) | 2,173 | 3,911 | 1,999 |
 | + `simd` (İ1) | 2,350 | **2,923** | **1,456** |
 
-Bütün değerler `sonuc/olcumler.csv` dosyasından, `dogru = 1`, `cores` / `close`. Z4 satırı z4_task'tır (yıldız başına task, periyot blokları taskloop); son satır aynı stratejinin İ1 vektörleştirmesiyle (`SIMD=c`) teslim sürümüdür. Her sütunda en kısa süre kalın.
+Kaynak ve ayarlar Tablo 2'deki gibidir. Z4 satırı z4_task'tır; son satır aynı stratejinin İ1 vektörleştirmesiyle teslim sürümüdür. Her sütunda en kısa süre kalın.
 
-Son strateji G2 ve G3'te P_fiz'e kadar doğrusala yakın ölçeklenir (E = 0,92–1,07, Tablo 3). P_fiz'in üstünde 12 thread 6 çekirdeği paylaşır; süre yalnız %5–14 kısalır (Tablo 2). Dış stratejiler G3'te hiç hızlanmaz.
+Son strateji G2 ve G3'te P_fiz'e kadar doğrusala yakın ölçeklenir (E = 0,92–1,07, Tablo 3). P_fiz'in üstünde 12 thread 6 çekirdeği paylaşır; süre yalnız %5–14 kısalır (Tablo 2).
 
 Paralel kodun p = 1 süresi, dış ve iç stratejilerde seri koddan en çok %2 farklıdır (OLCUM_KURALLARI madde 4). Son strateji G2 ve G3'te tek thread'de de %23–31 hızlıdır (İ1); G3'teki E > 1 bundan gelir. G1'de ise %7 (GCC) ve %16 (Clang) yavaştır.
 
-Karp–Flatt e değeri bu yüzden aynı kodun p = 1 süresiyle hesaplanmıştır (Tablo 5, ek tablolar). e, p = 2'den P_fiz'e hafifçe azalır (GCC, G2 son strateji 0,075 → 0,066): paralel ek yük p ile büyümez, kalan pay sabit seri kısımlardır. İ4'te paralel detrend bu payı G3'te 0,089'dan 0,062'ye indirir. p = 12'de e Tablo 5'in üç sütununda da 0,12–0,15'e çıkar, çünkü ek thread'ler yeni çekirdek getirmez.
+Aynı kodun p = 1 süresine göre Karp–Flatt e değeri (Tablo 5, ek tablolar) p = 2'den P_fiz'e hafifçe azalır (GCC, G2 son strateji 0,075 → 0,066): paralel ek yük p ile büyümez, kalan pay sabit seri kısımlardır. İ4'te paralel detrend bu payı G3'te 0,089'dan 0,062'ye indirir. p = 12'de e Tablo 5'in üç sütununda da 0,12–0,15'e çıkar, çünkü ek thread'ler yeni çekirdek getirmez.
 
 ## 5. Doğruluk ve geri bulma
 
@@ -254,7 +252,7 @@ Karp–Flatt e değeri bu yüzden aynı kodun p = 1 süresiyle hesaplanmıştır
 | Paralel (son strateji) | 12/27 | 31/36 | 52/61 | 95/124 (0,766) | 1/70 | 51,756 |
 | Paralel + `--onbin 10` (İ3) | 12/27 | 31/36 | 52/61 | 95/124 (0,766) | 1/70 | 23,230 |
 
-Paralel sürüm (son strateji) D kümesindeki 240 yıldızın hepsinde seri referansla uyumludur (`dogru = 1`) ve değerlendirme tablosu seriyle birebir aynıdır: geri bulma 0,766, yanlış alarm 1/70. Kaçırılan 29 sinyalin 15'i en düşük S/N aralığındadır (5–10); leke aktivitesi altındaki gezegenlerde (`aktif_gezegen`) geri bulma yalnız 9/23'tür. `--onbin 10`, 2 dakikalık eğrileri 10 dakikalık kutulara indirerek süreyi 51,8 s'den 23,2 s'ye, yani %55 kısalttı. Bu adım hesabı değiştirir: 240 yıldızın 126'sında bulunan periyot değişti, 22'sinde %1'den fazla. Bu değişiklikler bulunan gezegenleri etkilemedi: aynı 95 gezegen bulundu, yanlış alarm ve değerlendirme tablosunun tamamı değişmedi. README'nin istediği gibi referans karşılaştırması `--onbin` olmadan yapıldı.
+Paralel sürüm (son strateji) D kümesindeki 240 yıldızın hepsinde seri referansla uyumludur (`dogru = 1`) ve değerlendirme tablosu seriyle birebir aynıdır. Kaçırılan 29 sinyalin 15'i en düşük S/N aralığındadır (5–10); leke aktivitesi altındaki gezegenlerde (`aktif_gezegen`) geri bulma yalnız 9/23'tür. `--onbin 10`, 2 dakikalık eğrileri 10 dakikalık kutulara indirerek süreyi 51,8 s'den 23,2 s'ye, yani %55 kısalttı. Bu adım hesabı değiştirir: 240 yıldızın 126'sında bulunan periyot değişti, 22'sinde %1'den fazla. Yine de aynı 95 gezegen bulundu ve değerlendirme tablosu değişmedi. README'nin istediği gibi referans karşılaştırması `--onbin` olmadan yapıldı.
 
 ## 6. Gerçek veri sonucu
 
@@ -297,31 +295,38 @@ Dilimdeki 718 yıldızın 95'i güçlü aday ölçütünü (SDE ≥ 7, S/N ≥ 7
 
 16 adayın 11'i yıldız değişkenliği ya da aletsel sistematik, 4'ü belirsiz, 1'i gezegen adayı olarak değerlendirildi. Öne çıkan aday TIC 445648583'tür: 1,87 günde bir 12 düzenli geçiş var ve ExoFOP'ta aday kaydı yok; biçimi V'ye yakın olduğundan merkez kayması testi gerekir. TIC 130613275 ve 238920872 ExoFOP'ta topluluk adayı olarak kayıtlıdır; ilki V biçimi ve büyük yarıçapı, ikincisi yüksek kirlenme oranı yüzünden belirsiz bırakıldı. Elenen adayların 7'sinde BLS, 1–5 saat dönemli bir dalgalanmanın tam katını periyot olarak seçti.
 
+**Veri kaynakları ve atıflar**
+
+| Veri / kaynak | Atıf |
+|---|---|
+| TESS görevi | *This work includes data collected by the TESS mission. Funding for the TESS mission is provided by NASA's Science Mission Directorate.* |
+| MAST | *This paper includes data collected with the TESS mission, obtained from the MAST data archive at the Space Telescope Science Institute (STScI). Funding for US Institutions for the TESS mission is provided by the NASA Explorer Program. STScI is operated by the Association of Universities for Research in Astronomy, Inc., under NASA contract NAS5–26555.* |
+| Işık eğrileri | TESS SPOC 2 dakikalık ışık eğrileri, MAST, doi:10.17909/t9-nmc8-f686 |
+| TESS | G. R. Ricker vd., "Transiting Exoplanet Survey Satellite (TESS)," *JATIS*, 1(1), 014003, 2015 |
+| SPOC | J. M. Jenkins vd., "The TESS science processing operations center," *Proc. SPIE* 9913, 2016 |
+| ExoFOP | *This research has made use of the Exoplanet Follow-up Observation Program (ExoFOP; doi:10.26134/ExoFOP5) website, which is operated by the California Institute of Technology, under contract with the National Aeronautics and Space Administration under the Exoplanet Exploration Program.* |
+
 ## 7. Tartışma
 
-[Karşılaşılan sorunlar, beklenmeyen sonuçlar ve daha fazla zaman olsaydı denenecekler.]
+Araştırma eksenleri olarak girdi duyarlılığı, derleyici ve model ile açıklama seçilmiştir (OLCUM_KURALLARI). Stratejilerin sıralaması girdiye göre değişir: G1'de bütün stratejiler birbirine yakındır (GCC'de en yavaşı en hızlısından %17 uzun), G2 ve G3'te dış stratejiler iç ve son stratejinin 2–7 katı sürer (Tablo 6). Clang seri kodda %9–14, son stratejide p = 6'da %5–14 hızlıdır. Model ile açıklama §4'teki Karp–Flatt yorumudur.
 
-Araştırma eksenleri olarak girdi duyarlılığı, derleyici ve model ile açıklama seçilmiştir (OLCUM_KURALLARI). Stratejilerin sıralaması girdiye göre değişir: G1'de bütün stratejiler birbirine yakındır (GCC'de en yavaşı en hızlısından %17 uzun), G2 ve G3'te dış stratejiler iç ve son stratejinin 2–7 katı sürer (Tablo 6). Clang seri kodda %9–14, son stratejide p = 6'da %5–14 hızlıdır; G1'de en hızlı strateji derleyiciye göre değişir (GCC'de z4_task, Clang'da iç), ancak fark %3'ün altındadır. Model ile açıklama §4'teki Karp–Flatt yorumudur.
+İ1 vektörleştirmesi G2 ve G3'te kazandırırken G1'de tek thread'de bile kodu yavaşlattı (GCC %7, Clang %16; §4). Nedenini ölçecek zamanımız olmadı; ilk denenecek iş, bu farkın donanım sayaçlarıyla incelenmesidir. Resmi ölçümler 6 çekirdekli bir dizüstünde, WSL2 altında alındı; sonuçların çok soketli bir sunucuda doğrulanması açık kalan iştir.
 
-İ1 vektörleştirmesi G2 ve G3'te kazandırırken G1'de tek thread'de bile kodu yavaşlattı (GCC %7, Clang %16; §4). Nedenini ölçecek zamanımız olmadı; ilk denenecek iş, bu farkın donanım sayaçlarıyla incelenmesidir. Resmi ölçümler 6 çekirdekli bir dizüstünde, WSL2 altında alındı: p = 8 ve 16 ölçülemedi. Sonuçların çok soketli bir sunucuda doğrulanması açık kalan iştir.
+Dış döngüde G2 süresini schedule'dan çok en büyük yıldız belirledi (§2). Daha fazla zaman olsaydı LPT sırası son stratejideki yıldız task'larının oluşturulma sırasına uygulanır, n × T maliyet tahmini de yıldızların ölçülen süreleriyle karşılaştırılırdı.
 
-Dış döngüde schedule seçimi G2'deki süreyi en çok %9 değiştirdi (GCC: 10,8–11,8 s); sınırı en büyük yıldız koydu. Daha fazla zaman olsaydı LPT sırası son stratejideki yıldız task'larının oluşturulma sırasına uygulanır, n × T maliyet tahmini de yıldızların ölçülen süreleriyle karşılaştırılırdı.
-
-Paralel detrend G3'te seri payı azalttı, ancak sıfırlamadı (GCC, p = 6: 0,117 → 0,086); kalan payın hangi adımdan geldiği ayrıca ölçülmedi. Daha fazla zaman olsaydı bu pay adım adım ölçülür, chunk karşılaştırması da resmi ölçüm makinesinde yinelenirdi.
+Paralel detrend G3'te seri payı azalttı, ancak sıfırlamadı (Tablo 5); kalan payın hangi adımdan geldiği ayrıca ölçülmedi. Daha fazla zaman olsaydı bu pay adım adım ölçülür, chunk karşılaştırması da resmi ölçüm makinesinde yinelenirdi.
 
 ## 8. Görev dağılımı
 
 **Tablo 10. Görev dağılımı**
 
-| Öğrenci (ad, no: ilk 2 ve son 3 hane, ör. 23\*\*\*490) | Üstlendiği adımlar (Z/İ) | Ortak işe katkısı (indirme, prova, inceleme) |
+| Öğrenci (ad, no) | Üstlendiği adımlar (Z/İ) | Ortak işe katkısı (indirme, prova, inceleme) |
 |---|---|---|
-| Yusuf Hakan Özcan, 23\*\*\*153 | Z4 (`z4_task`), İ1 (`simd`), İ3 (`--onbin` ölçümü), İ4'ün son stratejiye uyarlanması (`detrend_task`); `bls_paralel.c` iskeleti ve `make` hedefi | Resmi ölçüm paketi (Tablo 1–4, 6 ve İ5 ölçümleri), gerçek dilimin işlenmesi (Tablo 8), boş inceleme formları, ekip PR'larının incelenmesi, teslim |
+| Yusuf Hakan Özcan, 23\*\*\*153 | Z4 (`z4_task`), İ1 (`simd`), İ3 (`--onbin` ölçümü), İ4'ün son stratejiye uyarlanması (`detrend_task`); `bls_paralel.c` iskeleti ve `make` hedefi | Resmi ölçüm paketi (Tablo 1–4, 6 ve İ5 ölçümleri), gerçek dilimin işlenmesi (Tablo 8), inceleme formları, ekip PR'larının incelenmesi, teslim |
 | Sefa Sunar, 24\*\*\*772 | Z1 (dış döngü, schedule karşılaştırması), İ2 (LPT), İ5 (thread bağlama deney planı ve yorumu) | Sınıf provası ve D kümesi koşuları (`--onbin` karşılaştırması dahil), gerçek dilimin denetimi (her 20. yıldız seri kodla), ekip PR'larının incelenmesi ve testleri; rapor §2 (Z1, İ2, İ5), Tablo 7, Tablo 8 prova sütunu |
 | Sude Nur Öztürk, 21\*\*\*673 | Z2 (iç döngü `schedule` ve chunk seçimi), Z3 (`reduction` ve `declare reduction`), İ4 (paralel detrend ve Karp–Flatt) | Rapor §2 (Z2, Z3, İ4) ve Tablo 5 |
 
 ## 9. Hazır kod ve yapay zekâ beyanı
-
-[Hazır koddan ya da yapay zekâ araçlarından alınan her parça burada belirtilmelidir: hangi dosya, hangi kısım, hangi araç. Kullanılmadıysa "Kullanılmamıştır." yazılmalıdır.]
 
 **Yusuf H. Özcan.** `kod/bls_paralel.c`, forkladığımız projedeki `kod/bls_seri.c` dosyası temel alınarak yazılmıştır. Bu üyenin kod, betik ve rapor kısımlarında ve inceleme formlarının (`inceleme/`) doldurulmasında Claude Code (Anthropic) kullanılmıştır; bütün değişiklikler üye tarafından incelenmiş ve test edilmiştir.
 
