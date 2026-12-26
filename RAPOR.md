@@ -322,7 +322,7 @@ Paralel detrend G3'te seri payı azalttı, ancak sıfırlamadı (Tablo 5); kalan
 
 | Öğrenci (ad, no) | Üstlendiği adımlar (Z/İ) | Ortak işe katkısı (indirme, prova, inceleme) |
 |---|---|---|
-| Yusuf Hakan Özcan, 23\*\*\*153 | Z4 (`z4_task`), İ1 (`simd`), İ3 (`--onbin` ölçümü), İ4'ün son stratejiye uyarlanması (`detrend_task`); `bls_paralel.c` iskeleti ve `make` hedefi | Resmi ölçüm paketi (Tablo 1–4, 6 ve İ5 ölçümleri), gerçek dilimin işlenmesi (Tablo 8), boş inceleme formları, ekip PR'larının incelenmesi, teslim |
+| Yusuf Hakan Özcan, 23\*\*\*153 | Z4 (`z4_task`), İ1 (`simd`), İ3 (`--onbin` ölçümü), İ4'ün son stratejiye uyarlanması (`detrend_task`); `bls_paralel.c` iskeleti ve `make` hedefi | Resmi ölçüm paketi (Tablo 1–4, 6 ve İ5 ölçümleri), gerçek dilimin işlenmesi (Tablo 8), inceleme formları, ekip PR'larının incelenmesi, teslim |
 | Sefa Sunar, 24\*\*\*772 | Z1 (dış döngü, schedule karşılaştırması), İ2 (LPT), İ5 (thread bağlama deney planı ve yorumu) | Sınıf provası ve D kümesi koşuları (`--onbin` karşılaştırması dahil), gerçek dilimin denetimi (her 20. yıldız seri kodla), ekip PR'larının incelenmesi ve testleri; rapor §2 (Z1, İ2, İ5), Tablo 7, Tablo 8 prova sütunu |
 | Sude Nur Öztürk, 21\*\*\*673 | Z2 (iç döngü `schedule` ve chunk seçimi), Z3 (`reduction` ve `declare reduction`), İ4 (paralel detrend ve Karp–Flatt) | Rapor §2 (Z2, Z3, İ4) ve Tablo 5 |
 
